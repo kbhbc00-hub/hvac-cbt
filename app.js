@@ -3,6 +3,7 @@
 /* ============================== state ============================== */
 let DB = null; // { questions, mock_exam_allocation, subjects }
 let QBYID = new Map();
+let EXPL = {}; // 문제별 해설, filled from data/explanations.json
 
 // filled from data/questions.json's `subjects` (trade-independent renderer)
 let SUBJECTS = [];
@@ -320,6 +321,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (await askConfirm('로그아웃할까요? 기록은 저장되어 있어서 다시 로그인하면 이어서 풀 수 있어요.', '로그아웃')) logout();
   });
   const questions = fetch('data/questions.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
+  // 해설 (optional): { "<question id>": "해설 text" }
+  fetch('data/explanations.json?v=' + Date.now(), { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : {}))
+    .then(x => { EXPL = x || {}; })
+    .catch(() => {});
   Promise.all([questions, loginGate()])
     .then(([data]) => {
       DB = data;
@@ -543,6 +549,9 @@ function renderPracticeQuestion() {
   feedback.className = 'q-feedback';
   const freqInfo = document.getElementById('q-freq-info');
   freqInfo.textContent = '';
+  const explEl = document.getElementById('q-expl');
+  explEl.style.display = 'none';
+  explEl.textContent = '';
 
   renderChoiceButtons(q, choicesWrap, (num, btn) => onPracticeAnswer(q, num, btn, choicesWrap));
 
@@ -569,6 +578,7 @@ function onPracticeAnswer(q, selectedNum, btnEl, choicesWrap) {
 
   const freqInfo = document.getElementById('q-freq-info');
   const n = q.freq || 1;
+  showExplanation(q, document.getElementById('q-expl'));
   freqInfo.textContent = '기출 데이터에서 유사 문제가 ' + n + '회 확인됨' +
     (q.dates && q.dates.length ? ' (최근: ' + formatDate(q.dates[q.dates.length - 1]) + ')' : '');
 
@@ -576,6 +586,17 @@ function onPracticeAnswer(q, selectedNum, btnEl, choicesWrap) {
   progress[q.id] = { status: isCorrect ? 'correct' : 'wrong', ts: Date.now() };
   saveProgress(progress);
   updatePracticeStatsPanel();
+}
+
+function showExplanation(q, el) {
+  const text = EXPL[q.id];
+  if (!text) { el.style.display = 'none'; return; }
+  el.innerHTML = '<div class="expl-title">해설</div>';
+  const body = document.createElement('div');
+  body.className = 'expl-body';
+  body.textContent = text; // line breaks kept by CSS
+  el.appendChild(body);
+  el.style.display = '';
 }
 
 // '2027MMDD' dates in the source are placeholder labels for CBT 복원 회차
@@ -837,6 +858,7 @@ function submitExam() {
         });
       }
       if (!sel) html += '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">(미응답)</div>';
+      if (EXPL[q.id]) html += '<div class="q-expl"><div class="expl-title">해설</div><div class="expl-body">' + esc(EXPL[q.id]) + '</div></div>';
       html += '</div>';
     });
     html += '</div>';
