@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공조냉동기계기능사 필기 대비</title>
+<meta name="claude:search" content="공조냉동기계기능사 필기시험 대비 CBT 연습 사이트입니다. 기출문제를 과목별(공조냉동안전관리, 냉동기계, 공기조화)과 출제빈도 별점으로 골라 풀고, 오답만 다시 풀 수 있습니다. 이름과 PIN으로 로그인하면 풀던 위치, 오답노트, 풀다 만 모의고사가 저장되어 어느 기기에서든 이어서 풀 수 있습니다. 실전 모의고사 탭에서는 60문제 60분 제한 시험을 보고 점수와 오답노트를 확인합니다. 기출문제집, 모의고사, 문제은행과 비슷한 학습 도구입니다.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">❄️</span>
+      <div>
+        <h1>공조냉동기계기능사 필기 대비</h1>
+        <p class="subtitle" id="header-subtitle">기출문제 분석 기반 학습 도구</p>
+      </div>
+    </div>
+    <div id="user-bar" class="user-bar" style="display:none;">
+      <span id="user-name"></span>
+      <span id="sync-status" class="sync-status"></span>
+      <button id="logout-btn" class="link-btn">로그아웃</button>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="practice">파트별 문제풀이</button>
+      <button class="tab-btn" data-tab="exam">실전 모의고사</button>
+    </nav>
+  </header>
+
+  <div id="login-screen" class="login-screen" style="display:none;">
+    <form id="login-form" class="login-card" autocomplete="off">
+      <h2>로그인</h2>
+      <p class="login-help">이름과 숫자 4자리 PIN을 입력하세요. 처음이면 지금 입력한 PIN이 내 비밀번호가 돼요. 어느 기기에서든 같은 이름과 PIN으로 들어오면 풀던 곳부터 이어서 풀 수 있어요.</p>
+      <label>이름<input id="login-name" maxlength="20" placeholder="예: 홍길동" autocomplete="off"></label>
+      <label>PIN (숫자 4자리)<input id="login-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></label>
+      <div id="login-msg" class="login-msg" role="alert"></div>
+      <button id="login-btn" type="submit" class="btn-primary big">시작하기</button>
+      <button id="skip-login-btn" type="button" class="link-btn dark">로그인 없이 풀기 (이 기기에만 저장)</button>
+    </form>
+  </div>
+
+  <main>
+
+    <!-- ===================== PRACTICE TAB ===================== -->
+    <section id="tab-practice" class="tab-panel active">
+      <div class="panel-inner">
+
+        <div class="card filter-card">
+          <div class="filter-row">
+            <span class="filter-label">파트</span>
+            <div id="subject-filter" class="chip-group"></div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">출제빈도</span>
+            <div id="star-filter" class="chip-group"></div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">모드</span>
+            <div class="chip-group">
+              <button class="chip" data-mode="all">전체 문제</button>
+              <button class="chip" data-mode="wrong">오답만 다시풀기</button>
+              <button class="chip" data-mode="unseen">안 푼 문제만</button>
+            </div>
+          </div>
+          <div class="filter-row actions-row">
+            <button id="shuffle-btn" class="btn-secondary">🔀 순서 섞기</button>
+            <button id="reset-progress-btn" class="btn-secondary danger">진행기록 초기화</button>
+            <span id="practice-count" class="count-badge"></span>
+          </div>
+        </div>
+
+        <div id="practice-body">
+          <div class="card practice-stats-card">
+            <div class="pstat"><span id="pstat-total">0</span><label>대상 문제</label></div>
+            <div class="pstat correct"><span id="pstat-correct">0</span><label>맞음</label></div>
+            <div class="pstat wrong"><span id="pstat-wrong">0</span><label>틀림</label></div>
+            <div class="pstat"><span id="pstat-unseen">0</span><label>안 품</label></div>
+          </div>
+
+          <div class="card question-card" id="question-card">
+            <div class="q-meta">
+              <span id="q-index"></span>
+              <span id="q-subject-badge" class="subject-badge"></span>
+              <span id="q-stars" class="stars"></span>
+            </div>
+            <div id="q-stem" class="q-stem"></div>
+            <div id="q-choices" class="q-choices"></div>
+            <div id="q-feedback" class="q-feedback"></div>
+            <div id="q-freq-info" class="q-freq-info"></div>
+          </div>
+
+          <div class="nav-row">
+            <button id="prev-btn" class="btn-secondary">← 이전</button>
+            <span id="nav-position"></span>
+            <button id="next-btn" class="btn-primary">다음 →</button>
+          </div>
+        </div>
+
+        <div id="practice-empty" class="card empty-state" style="display:none;">
+          <p>조건에 맞는 문제가 없습니다. 필터를 조정해 보세요.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================== EXAM TAB ===================== -->
+    <section id="tab-exam" class="tab-panel">
+      <div class="panel-inner">
+
+        <div id="exam-intro" class="card exam-intro-card">
+          <h2>실전 모의고사</h2>
+          <p>실제 시험과 동일하게 <b>60문제 · 60분</b> 제한으로 구성됩니다. 파트별 출제 수는 실제 시험의 과목 구성(15 / 30 / 15)을 따랐습니다.</p>
+          <table class="alloc-table" id="alloc-table"></table>
+          <p class="note">합격 기준(실제 시험 기준): 100점 만점에 <b>60점 이상</b>. (참고용 자가진단이며 공식 채점 기준과 다를 수 있습니다.)</p>
+          <div id="exam-resume" class="resume-box" style="display:none;"></div>
+          <button id="start-exam-btn" class="btn-primary big">모의고사 새로 시작</button>
+          <div id="exam-history"></div>
+        </div>
+
+        <div id="exam-running" class="card" style="display:none;">
+          <div class="exam-header">
+            <div id="exam-timer" class="exam-timer">60:00</div>
+            <div id="exam-progress-text"></div>
+            <button id="exam-submit-btn" class="btn-primary">제출하기</button>
+          </div>
+          <div class="q-meta">
+            <span id="eq-index"></span>
+            <span id="eq-subject-badge" class="subject-badge"></span>
+          </div>
+          <div id="eq-stem" class="q-stem"></div>
+          <div id="eq-choices" class="q-choices"></div>
+          <div class="nav-row">
+            <button id="eprev-btn" class="btn-secondary">← 이전</button>
+            <button id="enext-btn" class="btn-primary">다음 →</button>
+          </div>
+          <div class="exam-grid-wrap">
+            <div id="exam-grid" class="exam-grid"></div>
+          </div>
+        </div>
+
+        <div id="exam-result" class="card" style="display:none;"></div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">개인 학습용 도구 · comcbt.com 공개 기출문제 기반</footer>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
