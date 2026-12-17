@@ -43,6 +43,7 @@ function saveHistory(h) { lsSet(LS_HISTORY, h); }
 const LS_PRACTICE_POS = 'hvac_cbt_practice_pos_v1';
 const LS_EXAM_SAVE = 'hvac_cbt_exam_inprogress_v1';
 const LS_UPDATED = 'hvac_cbt_updated_v1';
+const LS_RESET = 'hvac_cbt_reset_v1'; // which 새 학년 this device's records belong to
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(K(k))); } catch (e) { return null; } }
 function lsRaw(k, v) { try { localStorage.setItem(K(k), JSON.stringify(v)); } catch (e) {} }
 function lsSet(k, v, quiet) { lsRaw(k, v); if (!quiet) markDirty(); }
@@ -115,6 +116,16 @@ function applyData(d) {
   lsRaw(LS_UPDATED, d.updatedAt || Date.now());
 }
 
+// the teacher started a new year (새학년_초기화): drop this student's old records on this device
+function checkReset(id) {
+  if (!id || lsGet(LS_RESET) === id) return;
+  [LS_PROGRESS, LS_HISTORY, LS_PRACTICE_POS, LS_EXAM_SAVE, LS_UPDATED].forEach(k => {
+    try { localStorage.removeItem(K(k)); } catch (e) {}
+  });
+  pendingLocal = false;
+  lsRaw(LS_RESET, id);
+}
+
 // what the teacher's sheet shows for this student
 function summaryOf(d) {
   let correct = 0, wrong = 0;
@@ -160,7 +171,7 @@ function syncNow(leaving) {
   callApi({ action: 'save', sid: SESSION.sid, pin: SESSION.pin, data, summary: summaryOf(data) }, leaving)
     .then(res => {
       if (res && res.ok) setSyncStatus('저장됨 ✓', 'ok');
-      else { dirty = true; setSyncStatus(res && res.error === 'wrong_pin' ? 'PIN 오류 · 다시 로그인' : '저장 실패', 'err'); }
+      else { dirty = true; setSyncStatus(res && res.error === 'wrong_pin' ? 'PIN 오류 · 다시 로그인' : res && res.error === 'not_listed' ? '명단에 없음 · 선생님께 문의' : '저장 실패', 'err'); }
     })
     .catch(() => { dirty = true; setSyncStatus('오프라인 · 이 기기에 저장됨', 'err'); })
     .finally(() => { syncing = false; if (dirty && !leaving) markDirty(); });
@@ -182,7 +193,8 @@ function showUserBar() {
 }
 
 const LOGIN_ERRORS = {
-  wrong_pin: 'PIN이 맞지 않아요. 같은 이름의 친구가 이미 등록했을 수도 있어요. 내 PIN이 맞는데도 안 되면 이름 뒤에 숫자를 붙여(예: 김민수2) 새로 등록하거나 선생님께 말씀하세요.',
+  wrong_pin: 'PIN이 맞지 않아요. PIN을 잊었으면 선생님께 말씀하세요.',
+  not_listed: '선생님이 등록한 학생 명단에 없는 이름이에요. 이름을 정확히(띄어쓰기 없이) 입력했는지 확인하고, 그래도 안 되면 선생님께 말씀하세요.',
   need_name: '이름을 입력해 주세요.',
   bad_sid: '이름은 한글·영문·숫자로 20자 이내로 입력해 주세요. (띄어쓰기 없이)',
   bad_pin: 'PIN은 숫자 4자리예요.',
@@ -206,8 +218,8 @@ function loginGate() {
       }, 8000);
       callApi({ action: 'login', sid: saved.sid, pin: saved.pin, name: saved.name })
         .then(res => {
-          if (res && res.ok) mergeServer(res.data, done);
-          else if (res && res.error === 'wrong_pin') { logout(); return; }
+          if (res && res.ok) { checkReset(res.resetId); mergeServer(res.data, done); }
+          else if (res && (res.error === 'wrong_pin' || res.error === 'not_listed')) { logout(); return; }
           else { syncReady = true; setSyncStatus('저장 실패', 'err'); }
         })
         .catch(() => { syncReady = true; setSyncStatus('오프라인 · 이 기기에 저장됨', 'err'); })
@@ -233,6 +245,7 @@ function loginGate() {
           if (!res || !res.ok) { msg.textContent = LOGIN_ERRORS[res && res.error] || '로그인하지 못했어요. 잠시 후 다시 해 주세요.'; return; }
           SESSION = { sid, name: res.name || name, pin };
           try { localStorage.setItem(LS_SESSION, JSON.stringify(SESSION)); } catch (e) {}
+          checkReset(res.resetId);
           mergeServer(res.data, false);
           box.style.display = 'none';
           showUserBar();
