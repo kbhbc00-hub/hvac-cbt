@@ -833,38 +833,52 @@ function submitExam() {
 
   html += '<button id="retry-exam-btn" class="btn-primary big">다시 응시하기</button>';
 
-  if (wrongList.length > 0) {
-    html += '<div class="review-list"><h2>오답 노트 (' + wrongList.length + '문제)</h2>';
-    wrongList.forEach(({ q, sel }) => {
-      html += '<div class="review-item"><div class="rq-stem">[' + esc(q.subject) + '] ' + esc(q.stem) + '</div>';
-      if (q.stem_image) {
-        html += '<img class="stem-diagram" src="' + q.stem_image + '" alt="문제 그림">';
+  // 문제 다시 보기: 틀린 문제 / 맞은 문제 / 전체를 골라서 볼 수 있음
+  const reviewAll = examState.questions.map((q, i) => {
+    const sel = examState.answers[q.id];
+    return { q, sel, no: i + 1, ok: sel === q.answer };
+  });
+  const renderReviewItem = ({ q, sel, no, ok }) => {
+    let h = '<div class="review-item ' + (ok ? 'is-ok' : 'is-wrong') + '"><div class="rq-head"><span class="rq-no">' + no + '번</span><span class="rq-badge ' + (ok ? 'ok' : 'ng') + '">' + (ok ? '맞음' : (sel ? '틀림' : '미응답')) + '</span></div>';
+    h += '<div class="rq-stem">[' + esc(q.subject) + '] ' + esc(q.stem) + '</div>';
+    if (q.stem_image) h += '<img class="stem-diagram" src="' + q.stem_image + '" alt="문제 그림">';
+    if (q.choices_image) {
+      h += '<img class="choice-diagram" src="' + q.choices_image + '" alt="선택지 그림">';
+      for (let num = 1; num <= 4; num++) {
+        let cls = 'rq-choice';
+        if (num === q.answer) cls += ' correct-ans';
+        else if (num === sel) cls += ' wrong-ans';
+        h += '<div class="' + cls + '">' + CIRCLE_NUMS[num - 1] + (num === q.answer ? ' (정답)' : (num === sel ? ' (선택)' : '')) + '</div>';
       }
-      if (q.choices_image) {
-        html += '<img class="choice-diagram" src="' + q.choices_image + '" alt="선택지 그림">';
-        for (let num = 1; num <= 4; num++) {
-          let cls = 'rq-choice';
-          if (num === q.answer) cls += ' correct-ans';
-          else if (num === sel) cls += ' wrong-ans';
-          html += '<div class="' + cls + '">' + CIRCLE_NUMS[num - 1] + (num === q.answer ? ' (정답)' : (num === sel ? ' (선택)' : '')) + '</div>';
-        }
-      } else {
-        q.choices.forEach((text, i) => {
-          const num = i + 1;
-          let cls = 'rq-choice';
-          if (num === q.answer) cls += ' correct-ans';
-          else if (num === sel) cls += ' wrong-ans';
-          html += '<div class="' + cls + '">' + num + '. ' + esc(text) + '</div>';
-        });
-      }
-      if (!sel) html += '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">(미응답)</div>';
-      if (EXPL[q.id]) html += '<div class="q-expl"><div class="expl-title">해설</div><div class="expl-body">' + esc(EXPL[q.id]) + '</div></div>';
-      html += '</div>';
-    });
-    html += '</div>';
-  }
+    } else {
+      q.choices.forEach((text, i) => {
+        const num = i + 1;
+        let cls = 'rq-choice';
+        if (num === q.answer) cls += ' correct-ans';
+        else if (num === sel) cls += ' wrong-ans';
+        h += '<div class="' + cls + '">' + num + '. ' + esc(text) + (num === q.answer && num === sel ? ' (내 답 · 정답)' : '') + '</div>';
+      });
+    }
+    if (EXPL[q.id]) h += '<div class="q-expl"><div class="expl-title">해설</div><div class="expl-body">' + esc(EXPL[q.id]) + '</div></div>';
+    return h + '</div>';
+  };
+  const okCount = reviewAll.filter(r => r.ok).length;
+  html += '<div class="review-list"><h2>문제 다시 보기</h2>' +
+    '<div class="review-filter">' +
+    '<button type="button" data-f="wrong">틀린 문제 (' + wrongList.length + ')</button>' +
+    '<button type="button" data-f="ok">맞은 문제 (' + okCount + ')</button>' +
+    '<button type="button" data-f="all">전체 (' + reviewAll.length + ')</button>' +
+    '</div><div id="review-body"></div></div>';
 
   resEl.innerHTML = html;
+  const showReview = f => {
+    const list = reviewAll.filter(r => f === 'all' || (f === 'ok' ? r.ok : !r.ok));
+    document.getElementById('review-body').innerHTML = list.length ? list.map(renderReviewItem).join('') :
+      '<p style="color:var(--text-muted);padding:12px 0;">' + (f === 'wrong' ? '틀린 문제가 없어요. 모두 맞혔어요!' : '해당하는 문제가 없어요.') + '</p>';
+    resEl.querySelectorAll('.review-filter button').forEach(b => b.classList.toggle('active', b.dataset.f === f));
+  };
+  resEl.querySelectorAll('.review-filter button').forEach(b => b.addEventListener('click', () => showReview(b.dataset.f)));
+  showReview(wrongList.length ? 'wrong' : 'all');
   document.getElementById('retry-exam-btn').addEventListener('click', () => {
     resEl.style.display = 'none';
     document.getElementById('exam-intro').style.display = '';

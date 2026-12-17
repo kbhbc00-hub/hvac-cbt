@@ -217,3 +217,12 @@ main { flex: 1; }
 .q-expl { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #f0f7ff; border: 1px solid #cfe3ff; }
 .expl-title { font-weight: 700; font-size: 13px; color: #1d4ed8; margin-bottom: 4px; }
 .expl-body { font-size: 14px; line-height: 1.65; white-space: pre-line; color: var(--text); }
+
+.review-filter { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+.review-filter button { font: inherit; font-size: 14px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; }
+.review-filter button.active { background: var(--accent, #2563eb); border-color: var(--accent, #2563eb); color: #fff; font-weight: 700; }
+.review-item .rq-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.review-item .rq-no { font-weight: 700; font-size: 13px; color: var(--text-muted); }
+.review-item .rq-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.review-item .rq-badge.ok { background: rgba(22,163,74,.12); color: var(--green); }
+.review-item .rq-badge.ng { background: rgba(220,38,38,.12); color: var(--red); }
